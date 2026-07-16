@@ -1080,6 +1080,7 @@ fn thread_start_params_from_config(config: &Config) -> ThreadStartParams {
         approvals_reviewer: Some(config.approvals_reviewer.into()),
         sandbox: sandbox.flatten(),
         permissions,
+        commit_attribution_enabled: config.git_attribution_policy.workspace_policy_override(),
         config: thread_config_overrides_from_config(config),
         ephemeral: Some(config.ephemeral),
         thread_source: Some(ThreadSource::User),
@@ -1109,6 +1110,7 @@ fn thread_resume_params_from_config(
         approvals_reviewer: approvals_reviewer_override,
         sandbox: sandbox.flatten(),
         permissions,
+        commit_attribution_enabled: config.git_attribution_policy.workspace_policy_override(),
         config: thread_config_overrides_from_config(config),
         ..ThreadResumeParams::default()
     }

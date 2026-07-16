@@ -1,4 +1,5 @@
 use crate::context::ContextualUserFragment;
+use crate::context::GitAttributionInstructions;
 use crate::context::world_state::WorldState;
 use crate::context::world_state::WorldStateSnapshot;
 use crate::context_manager::normalize;
@@ -83,6 +84,57 @@ impl ContextManager {
 
     pub(crate) fn reference_context_item(&self) -> Option<TurnContextItem> {
         self.reference_context_item.clone()
+    }
+
+    /// Reconciles the durable Git-attribution fragment against the effective policy.
+    ///
+    /// Resume and fork reconstruction can restore a settings baseline that skips full initial
+    /// context assembly. Keep one matching fragment when it already exists, remove stale or
+    /// duplicate fragments, and tell the caller when the current fragment still needs appending.
+    pub(crate) fn reconcile_git_attribution_policy(&mut self, expected: Option<&str>) -> bool {
+        let mut kept_expected = false;
+        let mut changed = false;
+
+        self.items.retain_mut(|item| {
+            let ResponseItem::Message { role, content, .. } = item else {
+                return true;
+            };
+            if role != "developer" {
+                return true;
+            }
+
+            let mut contained_attribution = false;
+            content.retain(|content_item| {
+                let ContentItem::InputText { text } = content_item else {
+                    return true;
+                };
+                if !GitAttributionInstructions::matches_text(text) {
+                    return true;
+                }
+
+                contained_attribution = true;
+                if !kept_expected && expected.is_some_and(|expected| text.trim() == expected) {
+                    kept_expected = true;
+                    true
+                } else {
+                    changed = true;
+                    false
+                }
+            });
+
+            if contained_attribution && content.is_empty() {
+                changed = true;
+                false
+            } else {
+                true
+            }
+        });
+
+        if changed {
+            self.history_version = self.history_version.saturating_add(1);
+        }
+
+        expected.is_some() && !kept_expected
     }
 
     pub(crate) fn update_world_state(

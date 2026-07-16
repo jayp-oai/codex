@@ -765,6 +765,9 @@ pub struct Config {
     /// Compact prompt override.
     pub compact_prompt: Option<String>,
 
+    /// Effective prompt-based attribution policy for Git artifacts created by Codex.
+    pub git_attribution_policy: crate::context::GitAttributionPolicy,
+
     /// Optional external notifier command. When set, Codex will spawn this
     /// program after each completed *turn* (i.e. when the agent finishes
     /// processing a user submission). The value must be the full command
@@ -3948,6 +3951,8 @@ impl Config {
             profile_workspace_roots,
         )
         .map_err(std::io::Error::from)?;
+        let git_attribution_policy =
+            crate::context::GitAttributionPolicy::from_config(cfg.commit_attribution);
         let otel = otel::resolve_config(cfg.otel.unwrap_or_default(), &mut startup_warnings);
         let config = Self {
             model,
@@ -3983,6 +3988,7 @@ impl Config {
             personality,
             developer_instructions,
             compact_prompt,
+            git_attribution_policy,
             include_permissions_instructions,
             include_apps_instructions,
             include_collaboration_mode_instructions,

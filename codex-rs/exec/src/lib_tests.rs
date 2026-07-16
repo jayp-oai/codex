@@ -633,7 +633,7 @@ async fn thread_start_params_include_user_thread_source() {
 async fn thread_lifecycle_params_preserve_hook_trust_bypass() {
     let codex_home = tempdir().expect("create temp codex home");
     let cwd = tempdir().expect("create temp cwd");
-    let config = ConfigBuilder::default()
+    let mut config = ConfigBuilder::default()
         .codex_home(codex_home.path().to_path_buf())
         .harness_overrides(ConfigOverrides {
             bypass_hook_trust: Some(true),
@@ -643,6 +643,14 @@ async fn thread_lifecycle_params_preserve_hook_trust_bypass() {
         .build()
         .await
         .expect("build config with hook trust bypass");
+    config.git_attribution_policy = codex_core::context::GitAttributionPolicy::from_config(Some(
+        "Agent X <agent@example.com>".to_string(),
+    ));
+    let local_start_params = thread_start_params_from_config(&config);
+    assert_eq!(local_start_params.commit_attribution_enabled, None);
+    config.git_attribution_policy = config
+        .git_attribution_policy
+        .with_workspace_policy(/*enabled*/ true);
     let expected_config = Some(HashMap::from([(
         "bypass_hook_trust".to_string(),
         serde_json::Value::Bool(true),
@@ -657,6 +665,8 @@ async fn thread_lifecycle_params_preserve_hook_trust_bypass() {
 
     assert_eq!(start_params.config, expected_config);
     assert_eq!(resume_params.config, expected_config);
+    assert_eq!(start_params.commit_attribution_enabled, Some(true));
+    assert_eq!(resume_params.commit_attribution_enabled, Some(true));
 }
 
 #[test]

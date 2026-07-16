@@ -30,6 +30,7 @@ use codex_app_server_protocol::TurnStartParams;
 use codex_app_server_protocol::TurnStartResponse;
 use codex_app_server_protocol::UserInput as V2UserInput;
 use codex_config::types::AuthCredentialsStoreMode;
+use codex_core::context::PULL_REQUEST_ATTRIBUTION_MARKER;
 use codex_features::Feature;
 use codex_protocol::models::ContentItem;
 use codex_protocol::models::ResponseItem;
@@ -71,7 +72,7 @@ async fn auto_compaction_local_emits_started_and_completed_items() -> Result<()>
         responses::ev_assistant_message("m4", "FINAL_REPLY"),
         responses::ev_completed_with_tokens("r4", /*total_tokens*/ 120),
     ]);
-    responses::mount_sse_sequence(&server, vec![sse1, sse2, sse3, sse4]).await;
+    let responses_log = responses::mount_sse_sequence(&server, vec![sse1, sse2, sse3, sse4]).await;
 
     let codex_home = TempDir::new()?;
     write_mock_responses_config_toml(
@@ -108,6 +109,18 @@ async fn auto_compaction_local_emits_started_and_completed_items() -> Result<()>
     assert_eq!(started.thread_id, thread_id);
     assert_eq!(completed.thread_id, thread_id);
     assert_eq!(started_id, completed_id);
+    assert_eq!(
+        responses_log
+            .requests()
+            .last()
+            .expect("post-compaction model request")
+            .message_input_texts("developer")
+            .join("\n")
+            .matches(PULL_REQUEST_ATTRIBUTION_MARKER)
+            .count(),
+        1,
+        "local compaction should rebuild the attribution policy"
+    );
 
     Ok(())
 }
@@ -202,6 +215,17 @@ async fn auto_compaction_remote_emits_started_and_completed_items() -> Result<()
 
     let response_requests = responses_log.requests();
     assert_eq!(response_requests.len(), 3);
+    assert_eq!(
+        response_requests
+            .last()
+            .expect("post-compaction model request")
+            .message_input_texts("developer")
+            .join("\n")
+            .matches(PULL_REQUEST_ATTRIBUTION_MARKER)
+            .count(),
+        1,
+        "remote compaction should rebuild the attribution policy"
+    );
     let turn_metadata = response_requests
         .iter()
         .map(|request| {
@@ -436,6 +460,7 @@ async fn start_thread(mcp: &mut TestAppServer) -> Result<String> {
     let thread_id = mcp
         .send_thread_start_request_with_auto_env(ThreadStartParams {
             model: Some("mock-model".to_string()),
+            commit_attribution_enabled: Some(true),
             ..Default::default()
         })
         .await?;

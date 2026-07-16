@@ -26,6 +26,7 @@ use crate::context::ApprovedCommandPrefixSaved;
 use crate::context::AvailableSkillsInstructions;
 use crate::context::CollaborationModeInstructions;
 use crate::context::ContextualUserFragment;
+use crate::context::GitAttributionPolicy;
 use crate::context::MultiAgentModeInstructions;
 use crate::context::NetworkRuleSaved;
 use crate::context::PermissionsInstructions;
@@ -1579,6 +1580,9 @@ impl Session {
                 .with_user_layer_from(&next_config.config_layer_stack);
             config.tool_suggest =
                 resolve_tool_suggest_config_from_layer_stack(&config.config_layer_stack);
+            config.git_attribution_policy = config
+                .git_attribution_policy
+                .refreshed_from(&next_config.git_attribution_policy);
             let config = Arc::new(config);
             state.session_configuration.original_config_do_not_use = Arc::clone(&config);
             let new_config = notify_config_contributors
@@ -3576,6 +3580,29 @@ impl Session {
         let turn_context_item = turn_context.to_turn_context_item();
         let turn_context_changed = reference_context_item.as_ref() != Some(&turn_context_item);
         let should_inject_full_context = reference_context_item.is_none();
+        let git_attribution_update = if let Some(policy) = self
+            .services
+            .thread_extension_data
+            .get::<GitAttributionPolicy>()
+        {
+            let expected = policy
+                .instructions()
+                .map(|instructions| instructions.render());
+            let expected_in_existing_history = (!should_inject_full_context)
+                .then_some(expected.as_deref())
+                .flatten();
+            let should_append = self
+                .state
+                .lock()
+                .await
+                .history
+                .reconcile_git_attribution_policy(expected_in_existing_history);
+            (!should_inject_full_context && should_append)
+                .then_some(expected)
+                .flatten()
+        } else {
+            None
+        };
         let world_state = Arc::new(self.build_world_state_for_step(step_context).await);
         // Full initial context resets the baseline; later turns persist only its changes.
         let (mut context_items, world_state_item) = if should_inject_full_context {
@@ -3614,6 +3641,14 @@ impl Session {
             context_items.extend(world_state_items);
             (context_items, world_state_item)
         };
+        if !should_inject_full_context
+            && let Some(git_attribution_update) = git_attribution_update
+            && let Some(item) = crate::context_manager::updates::build_developer_update_item(vec![
+                git_attribution_update,
+            ])
+        {
+            context_items.push(item);
+        }
         if !should_inject_full_context && turn_context_changed {
             context_items.extend(
                 self.build_turn_context_contribution_items(turn_context)

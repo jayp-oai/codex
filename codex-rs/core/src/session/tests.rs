@@ -6,6 +6,7 @@ use crate::config::ConfigBuilder;
 use crate::config::ConfigOverrides;
 use crate::config::test_config;
 use crate::context::ContextualUserFragment;
+use crate::context::GitAttributionPolicy;
 use crate::context::TurnAborted;
 use crate::environment_selection::ThreadEnvironments;
 use crate::function_tool::FunctionCallError;
@@ -1612,7 +1613,9 @@ async fn refresh_runtime_config_updates_runtime_refreshable_fields_and_keeps_ses
     std::fs::create_dir_all(&codex_home).expect("create codex home");
     std::fs::write(
         codex_home.join(CONFIG_TOML_FILE),
-        r#"[apps.calendar]
+        r#"commit_attribution = "New Agent <new@example.com>"
+
+[apps.calendar]
 enabled = false
 destructive_enabled = false
 
@@ -1651,6 +1654,12 @@ disabled_tools = [
     assert_eq!(app.destructive_enabled, Some(false));
     assert_eq!(config.model, original.model);
     assert_eq!(config.notify, original.notify);
+    assert_eq!(
+        config.git_attribution_policy,
+        GitAttributionPolicy::LocalEnabled {
+            attribution: "New Agent <new@example.com>".to_string(),
+        }
+    );
     assert_eq!(
         config.tool_suggest.disabled_tools,
         vec![

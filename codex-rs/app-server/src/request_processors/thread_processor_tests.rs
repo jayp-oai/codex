@@ -732,7 +732,7 @@ mod thread_processor_behavior_tests {
     }
 
     #[test]
-    fn collect_resume_override_mismatches_includes_service_tier() {
+    fn collect_resume_override_mismatches_includes_service_tier_and_git_attribution_policy() {
         let cwd = test_path_buf("/tmp").abs();
         let request = ThreadResumeParams {
             thread_id: "thread-1".to_string(),
@@ -750,6 +750,7 @@ mod thread_processor_behavior_tests {
             config: None,
             base_instructions: None,
             developer_instructions: None,
+            commit_attribution_enabled: Some(true),
             personality: None,
             exclude_turns: false,
             initial_turns_page: None,
@@ -769,6 +770,7 @@ mod thread_processor_behavior_tests {
             reasoning_effort: None,
             reasoning_summary: None,
             personality: None,
+            git_attribution_workspace_policy: None,
             collaboration_mode: CollaborationMode {
                 mode: ModeKind::Default,
                 settings: Settings {
@@ -787,7 +789,11 @@ mod thread_processor_behavior_tests {
 
         assert_eq!(
             collect_resume_override_mismatches(&request, &config_snapshot),
-            vec!["service_tier requested=Some(\"priority\") active=Some(\"flex\")".to_string()]
+            vec![
+                "service_tier requested=Some(\"priority\") active=Some(\"flex\")".to_string(),
+                "commit_attribution_enabled requested=true active_workspace_policy=None"
+                    .to_string(),
+            ]
         );
     }
 

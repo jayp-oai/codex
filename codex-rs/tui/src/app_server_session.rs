@@ -1448,6 +1448,7 @@ fn thread_start_params_from_config(
         approvals_reviewer: approvals_reviewer_override_from_config(config),
         sandbox,
         permissions,
+        commit_attribution_enabled: config.git_attribution_policy.workspace_policy_override(),
         config: config_request_overrides_from_config(config),
         ephemeral: Some(config.ephemeral),
         session_start_source,
@@ -1503,6 +1504,7 @@ fn thread_resume_params_from_config(
         approvals_reviewer: approvals_reviewer_override_from_config(&config),
         sandbox,
         permissions,
+        commit_attribution_enabled: config.git_attribution_policy.workspace_policy_override(),
         config: config_overrides,
         developer_instructions: with_terminal_visualization_instructions(
             &config, /*control_instructions*/ None,
@@ -1538,6 +1540,7 @@ fn thread_fork_params_from_config(
         approvals_reviewer: approvals_reviewer_override_from_config(&config),
         sandbox,
         permissions,
+        commit_attribution_enabled: config.git_attribution_policy.workspace_policy_override(),
         config: config_request_overrides_from_config(&config),
         base_instructions: config.base_instructions.clone(),
         developer_instructions: with_terminal_visualization_instructions(
@@ -2217,6 +2220,16 @@ mod tests {
     async fn thread_lifecycle_params_forward_config_overrides_and_service_tier() {
         let temp_dir = tempfile::tempdir().expect("tempdir");
         let mut config = build_config(&temp_dir).await;
+        let local_start = thread_start_params_from_config(
+            &config,
+            ThreadParamsMode::Embedded,
+            /*remote_cwd_override*/ None,
+            /*session_start_source*/ None,
+        );
+        assert_eq!(local_start.commit_attribution_enabled, None);
+        config.git_attribution_policy = config
+            .git_attribution_policy
+            .with_workspace_policy(/*enabled*/ true);
         config.model_reasoning_effort = Some(ReasoningEffort::High);
         config.model_reasoning_summary = Some(ReasoningSummary::Detailed);
         config.model_verbosity = Some(Verbosity::Low);
@@ -2250,6 +2263,9 @@ mod tests {
         );
 
         let expected_service_tier = Some(Some(ServiceTier::Fast.request_value().to_string()));
+        assert_eq!(start.commit_attribution_enabled, Some(true));
+        assert_eq!(resume.commit_attribution_enabled, Some(true));
+        assert_eq!(fork.commit_attribution_enabled, Some(true));
         assert_eq!(start.service_tier, expected_service_tier);
         assert_eq!(resume.service_tier, expected_service_tier);
         assert_eq!(fork.service_tier, expected_service_tier);

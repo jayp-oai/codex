@@ -3706,6 +3706,13 @@
             "null"
           ]
         },
+        "commitAttributionEnabled": {
+          "description": "Effective workspace policy for prompt-based Git commit and pull-request attribution. Omitted preserves any explicit local `commit_attribution` configuration.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "config": {
           "additionalProperties": true,
           "type": [
@@ -4217,6 +4224,13 @@
             "null"
           ]
         },
+        "commitAttributionEnabled": {
+          "description": "Effective workspace policy for prompt-based Git commit and pull-request attribution. Omitted preserves any explicit local `commit_attribution` configuration.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "config": {
           "additionalProperties": true,
           "type": [
@@ -4386,6 +4400,13 @@
         "baseInstructions": {
           "type": [
             "string",
+            "null"
+          ]
+        },
+        "commitAttributionEnabled": {
+          "description": "Effective workspace policy for prompt-based Git commit and pull-request attribution. Omitted preserves any explicit local `commit_attribution` configuration.",
+          "type": [
+            "boolean",
             "null"
           ]
         },

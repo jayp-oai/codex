@@ -206,6 +206,10 @@ impl SessionConfiguration {
             reasoning_effort: self.collaboration_mode.reasoning_effort(),
             reasoning_summary: self.model_reasoning_summary,
             personality: self.personality,
+            git_attribution_workspace_policy: self
+                .original_config_do_not_use
+                .git_attribution_policy
+                .workspace_policy_override(),
             collaboration_mode: self.collaboration_mode.clone(),
             session_source: self.session_source.clone(),
             history_mode: self.history_mode,

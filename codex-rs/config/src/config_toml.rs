@@ -243,6 +243,12 @@ pub struct ConfigToml {
     /// Compact prompt used for history compaction.
     pub compact_prompt: Option<String>,
 
+    /// Optional local opt-in and attribution value for prompt-based Git attribution.
+    ///
+    /// A hosting application can override whether attribution is enabled with
+    /// its effective workspace policy. Blank values do not enable attribution.
+    pub commit_attribution: Option<String>,
+
     /// When set, restricts ChatGPT login to one or more workspace identifiers.
     #[serde(default)]
     pub forced_chatgpt_workspace_id: Option<ForcedChatgptWorkspaceIds>,

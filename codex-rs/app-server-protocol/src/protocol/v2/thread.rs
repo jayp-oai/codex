@@ -98,6 +98,10 @@ pub struct ThreadStartParams {
     pub base_instructions: Option<String>,
     #[ts(optional = nullable)]
     pub developer_instructions: Option<String>,
+    /// Effective workspace policy for prompt-based Git commit and pull-request attribution.
+    /// Omitted preserves any explicit local `commit_attribution` configuration.
+    #[ts(optional = nullable)]
+    pub commit_attribution_enabled: Option<bool>,
     #[ts(optional = nullable)]
     pub personality: Option<Personality>,
     /// @deprecated Ignored. Use Ultra reasoning effort for proactive multi-agent behavior.
@@ -382,6 +386,10 @@ pub struct ThreadResumeParams {
     pub base_instructions: Option<String>,
     #[ts(optional = nullable)]
     pub developer_instructions: Option<String>,
+    /// Effective workspace policy for prompt-based Git commit and pull-request attribution.
+    /// Omitted preserves any explicit local `commit_attribution` configuration.
+    #[ts(optional = nullable)]
+    pub commit_attribution_enabled: Option<bool>,
     #[ts(optional = nullable)]
     pub personality: Option<Personality>,
     /// When true, return only thread metadata and live-resume state without
@@ -570,6 +578,10 @@ pub struct ThreadForkParams {
     pub base_instructions: Option<String>,
     #[ts(optional = nullable)]
     pub developer_instructions: Option<String>,
+    /// Effective workspace policy for prompt-based Git commit and pull-request attribution.
+    /// Omitted preserves any explicit local `commit_attribution` configuration.
+    #[ts(optional = nullable)]
+    pub commit_attribution_enabled: Option<bool>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ephemeral: bool,
     /// Optional client-supplied analytics source classification for this forked thread.

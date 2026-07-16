@@ -128,6 +128,14 @@ fn collect_resume_override_mismatches(
             config_snapshot.personality
         ));
     }
+    if let Some(requested_git_attribution) = request.commit_attribution_enabled
+        && Some(requested_git_attribution) != config_snapshot.git_attribution_workspace_policy
+    {
+        mismatch_details.push(format!(
+            "commit_attribution_enabled requested={requested_git_attribution} active_workspace_policy={:?}",
+            config_snapshot.git_attribution_workspace_policy
+        ));
+    }
 
     if request.config.is_some() {
         mismatch_details
@@ -952,6 +960,7 @@ impl ThreadRequestProcessor {
             service_name,
             base_instructions,
             developer_instructions,
+            commit_attribution_enabled,
             dynamic_tools,
             selected_capability_roots,
             mock_experimental_field: _mock_experimental_field,
@@ -1020,6 +1029,7 @@ impl ThreadRequestProcessor {
                 app_server_client_name,
                 app_server_client_version,
                 supports_openai_form_elicitation,
+                commit_attribution_enabled,
                 config,
                 typesafe_overrides,
                 dynamic_tools,
@@ -1097,6 +1107,7 @@ impl ThreadRequestProcessor {
         app_server_client_name: Option<String>,
         app_server_client_version: Option<String>,
         supports_openai_form_elicitation: bool,
+        commit_attribution_enabled: Option<bool>,
         config_overrides: Option<HashMap<String, serde_json::Value>>,
         typesafe_overrides: ConfigOverrides,
         dynamic_tools: Option<Vec<DynamicToolSpec>>,
@@ -1195,6 +1206,11 @@ impl ThreadRequestProcessor {
                     )
                     .await;
             }
+        }
+
+        if let Some(enabled) = commit_attribution_enabled {
+            config.git_attribution_policy =
+                config.git_attribution_policy.with_workspace_policy(enabled);
         }
 
         let environments = environment_selections.unwrap_or_else(|| {
@@ -2907,6 +2923,7 @@ impl ThreadRequestProcessor {
             config: mut request_overrides,
             base_instructions,
             developer_instructions,
+            commit_attribution_enabled,
             personality,
             exclude_turns,
             initial_turns_page,
@@ -2998,6 +3015,10 @@ impl ThreadRequestProcessor {
                 .is_some_and(|metadata| metadata.reasoning_effort.is_none())
         {
             config.model_reasoning_effort = None;
+        }
+        if let Some(enabled) = commit_attribution_enabled {
+            config.git_attribution_policy =
+                config.git_attribution_policy.with_workspace_policy(enabled);
         }
 
         let response_history = thread_history.clone();
@@ -3285,6 +3306,17 @@ impl ThreadRequestProcessor {
                     requested_path.display(),
                     active_path.display()
                 )));
+            }
+            // Unlike ordinary resume overrides, the effective workspace attribution policy is
+            // host-owned runtime state. Apply it to an already loaded thread so a rejoin does not
+            // keep using the policy that happened to be active when the thread was first loaded.
+            if let Some(enabled) = params.commit_attribution_enabled {
+                let mut config = (*existing_thread.config().await).clone();
+                if config.git_attribution_policy.workspace_policy_override() != Some(enabled) {
+                    config.git_attribution_policy =
+                        config.git_attribution_policy.with_workspace_policy(enabled);
+                    existing_thread.refresh_runtime_config(config).await;
+                }
             }
             let config_snapshot = existing_thread.config_snapshot().await;
             let mismatch_details = collect_resume_override_mismatches(params, &config_snapshot);
@@ -3724,6 +3756,7 @@ impl ThreadRequestProcessor {
             config: cli_overrides,
             base_instructions,
             developer_instructions,
+            commit_attribution_enabled,
             ephemeral,
             thread_source,
             exclude_turns,
@@ -3825,11 +3858,15 @@ impl ThreadRequestProcessor {
         );
         typesafe_overrides.ephemeral = ephemeral.then_some(true);
         // Derive a Config using the same logic as new conversation, honoring overrides if provided.
-        let config = self
+        let mut config = self
             .config_manager
             .load_for_cwd(request_overrides, typesafe_overrides, history_cwd)
             .await
             .map_err(|err| config_load_error(&err))?;
+        if let Some(enabled) = commit_attribution_enabled {
+            config.git_attribution_policy =
+                config.git_attribution_policy.with_workspace_policy(enabled);
+        }
         let goals_enabled = config.features.enabled(Feature::Goals);
 
         let fallback_model_provider = config.model_provider_id.clone();

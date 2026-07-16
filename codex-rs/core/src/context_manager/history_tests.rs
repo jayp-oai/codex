@@ -1,4 +1,5 @@
 use super::*;
+use crate::context::GitAttributionInstructions;
 use crate::context::UserInstructions;
 use crate::context::world_state::WorldState;
 use crate::context::world_state::WorldStateSection;
@@ -209,6 +210,28 @@ fn developer_msg_with_fragments(texts: &[&str]) -> ResponseItem {
         phase: None,
         internal_chat_message_metadata_passthrough: None,
     }
+}
+
+#[test]
+fn reconcile_git_attribution_policy_replaces_duplicates_and_removes_disabled_policy() {
+    let old = GitAttributionInstructions::new("Old Agent <old@example.com>").render();
+    let current = GitAttributionInstructions::new("Codex <noreply@openai.com>").render();
+    let persistent = "Persistent developer guidance";
+    let mut history = create_history_with_items(vec![developer_msg_with_fragments(&[
+        persistent, &old, &current, &current,
+    ])]);
+
+    assert!(!history.reconcile_git_attribution_policy(Some(&current)));
+    assert_eq!(
+        history.raw_items(),
+        &[developer_msg_with_fragments(&[persistent, &current])]
+    );
+
+    assert!(!history.reconcile_git_attribution_policy(None));
+    assert_eq!(history.raw_items(), &[developer_msg(persistent)]);
+
+    assert!(history.reconcile_git_attribution_policy(Some(&current)));
+    assert_eq!(history.raw_items(), &[developer_msg(persistent)]);
 }
 
 fn reference_context_item() -> TurnContextItem {
